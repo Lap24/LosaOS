@@ -1,0 +1,11 @@
+Welcome to Losa OS!
+
+  * Double-click a desktop icon, or press the "Losa" button and just start typing to search apps.
+  * Settings   - themes, accent colors, wallpapers, dark mode, taskbar position, clock.
+  * App Store  - install apps from the repository (Apps / Installed / Updates / System tabs).
+  * Terminal   - "apt install hello", "apt search", "update", "neofetch", "help".
+  * Apps are tiny LosaScript (.las) programs - open one in Notepad to see how they work.
+  * Ctrl+S saves in Notepad.
+
+The live system lives in RAM: changes are lost on reboot.
+Use the installer entry in the boot menu to put Losa OS on a disk.
