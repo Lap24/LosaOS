@@ -1,0 +1,49 @@
+# ===========================================================================
+#  Losa OS package list (.idk)
+# ---------------------------------------------------------------------------
+#  Read by the installer (package selection page) and by the App Store.
+#
+#  @repo <name> | <url>
+#  <name> | <version> | <category> | <flags> | <source> | <description>
+#
+#  flags   required  always installed, cannot be unticked
+#          default   ticked by default
+#          optional  unticked by default
+#  source  builtin:<id>   ships inside the ISO and is installed with the base system
+#          losa:<path>    .lpk package fetched from the first @repo (needs network stack)
+#          apt:<package>  Debian-style package name, used when Losa OS has an apt-compatible
+#                         userland (planned) - lets you write "install chrome" style entries today
+# ===========================================================================
+
+@repo losa-main  | https://repo.losa.example/main
+@repo losa-extra | https://repo.losa.example/extra
+
+# ---- system -----------------------------------------------------------------
+kernel        | 0.1.0 | system   | required | builtin:kernel   | Losa kernel, boot files and memory manager
+drivers       | 0.1.0 | system   | required | builtin:drivers  | Display, PS/2 input, ATA disks, PCI, timer, RTC, power
+desktop       | 0.1.0 | system   | required | builtin:desktop  | Window manager, taskbar and start menu
+
+# ---- built-in apps -----------------------------------------------------------
+files         | 0.1.0 | desktop  | default  | builtin:files    | File Manager
+store         | 0.1.0 | desktop  | default  | builtin:store    | App Store
+terminal      | 0.1.0 | tools    | default  | builtin:terminal | Terminal with a small shell
+notepad       | 0.1.0 | tools    | default  | builtin:notepad  | Text editor
+calc          | 0.1.0 | tools    | default  | builtin:calc     | Calculator
+online        | 0.1.0 | network  | default  | builtin:online   | Server connections and status
+snake         | 0.1.0 | games    | optional | builtin:snake    | Classic snake game
+
+# ---- internet ----------------------------------------------------------------
+losa-browser  | 1.0   | internet | optional | losa:internet/browser.lpk | Losa web browser
+chrome        | stable| internet | optional | apt:google-chrome-stable  | Google Chrome
+firefox       | latest| internet | optional | apt:firefox               | Mozilla Firefox
+discord       | latest| internet | optional | apt:discord               | Discord client
+
+# ---- office and media --------------------------------------------------------
+libreoffice   | latest| office   | optional | apt:libreoffice  | Office suite
+vlc           | latest| media    | optional | apt:vlc          | Media player
+gimp          | latest| media    | optional | apt:gimp         | Image editor
+
+# ---- development -------------------------------------------------------------
+git           | latest| dev      | optional | apt:git          | Version control
+python3       | 3.x   | dev      | optional | apt:python3      | Python interpreter
+gcc           | latest| dev      | optional | apt:build-essential | C/C++ toolchain
