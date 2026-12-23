@@ -5,9 +5,10 @@
 int wm_work_y, wm_work_h;
 static Window *wins[MAXWIN]; static int nwin;
 static bool dirty_flag=true;
-static Window *drag_win, *capture; static int drag_dx, drag_dy;
+static Window *drag_win, *capture; static int drag_dx, drag_dy, snap_zone;
 
 void wm_dirty(void){ dirty_flag=true; }
+bool wm_hit_any(int x,int y);
 bool wm_take_dirty(void){ bool d=dirty_flag; dirty_flag=false; return d; }
 int wm_count(void){ return nwin; }
 Window *wm_at(int i){ return wins[i]; }
@@ -49,6 +50,18 @@ static void maximize_toggle(Window *w){
     else { w->x=w->rx; w->y=w->ry; w->w=w->rw; w->h=w->rh; w->maximized=false; }
     wm_dirty();
 }
+static void snap_rect(int z,int *x,int *y,int *w,int *h){
+    *y=wm_work_y; *h=wm_work_h; *x=0; *w=gfx_w; if(z==1) *w=gfx_w/2; else if(z==2){ *x=gfx_w/2; *w=gfx_w-gfx_w/2; }
+}
+int wm_snap_preview(int *x,int *y,int *w,int *h){ if(!drag_win||!snap_zone) return 0; snap_rect(snap_zone,x,y,w,h); return snap_zone; }
+static void apply_snap(Window *w,int z){
+    if(!w->maximized){ w->rx=w->x; w->ry=w->y; w->rw=w->w; w->rh=w->h; }
+    snap_rect(z,&w->x,&w->y,&w->w,&w->h); w->maximized=true; wm_dirty();
+}
+void wm_cycle(void){
+    int n=0, first=-1; for(int i=0;i<nwin;i++) if(!wins[i]->minimized){ n++; if(first<0) first=i; }
+    if(n<2) return; wm_focus(wins[first]);
+}
 /* title-bar button centres */
 static int bx_close(Window *w){ return w->x+w->w-18; }
 static int bx_max(Window *w){ return w->x+w->w-40; }
@@ -83,9 +96,11 @@ static Window *hit(int x,int y){
 }
 bool wm_mouse(int x,int y,int buttons,int ev){
     if(drag_win){
-        if(ev==MOUSE_UP) drag_win=0;
+        if(ev==MOUSE_UP){ if(snap_zone&&!drag_win->fixed) apply_snap(drag_win,snap_zone); drag_win=0; snap_zone=0; wm_dirty(); }
         else { drag_win->x=x-drag_dx; drag_win->y=y-drag_dy;
-            if(drag_win->y<wm_work_y) drag_win->y=wm_work_y; if(drag_win->y>wm_work_y+wm_work_h-TITLE_H) drag_win->y=wm_work_y+wm_work_h-TITLE_H; wm_dirty(); }
+            if(drag_win->y<wm_work_y) drag_win->y=wm_work_y; if(drag_win->y>wm_work_y+wm_work_h-TITLE_H) drag_win->y=wm_work_y+wm_work_h-TITLE_H;
+            snap_zone=0; if(!drag_win->fixed){ if(x<=2) snap_zone=1; else if(x>=gfx_w-3) snap_zone=2; else if(y<=wm_work_y+1) snap_zone=3; }
+            wm_dirty(); }
         return true;
     }
     if(capture){
@@ -101,7 +116,8 @@ bool wm_mouse(int x,int y,int buttons,int ev){
         if(near(x,y,bx_close(w),cy)){ wm_close(w); return true; }
         if(!w->fixed && near(x,y,bx_max(w),cy)){ maximize_toggle(w); return true; }
         if(!w->fixed && near(x,y,bx_min(w),cy)){ w->minimized=true; wm_dirty(); return true; }
-        if(!w->maximized){ drag_win=w; drag_dx=x-w->x; drag_dy=y-w->y; }
+        if(w->maximized&&!w->fixed){ int nw=w->rw?w->rw:640, nh=w->rh?w->rh:420; w->w=nw; w->h=nh; w->x=x-nw/2; if(w->x<0) w->x=0; w->y=wm_work_y; w->maximized=false; }
+        if(!w->maximized){ drag_win=w; drag_dx=x-w->x; drag_dy=y-w->y; snap_zone=0; }
         return true;
     }
     capture=w;
@@ -131,4 +147,34 @@ void wm_msgbox(const char *title,const char *text){
     MsgData *m=kzalloc(sizeof *m); strlcpy_(m->text,text,sizeof m->text);
     w->data=m; w->fixed=true; w->draw=msg_draw; w->on_mouse=msg_mouse; w->on_key=msg_key; w->on_close=msg_close;
     wm_focus(w);
+}
+
+/* ---- text prompt dialog ---- */
+typedef struct { char label[56], text[80]; void (*cb)(const char *, void *); void *ctx; } PromptData;
+static void pr_draw(Window *w,int cx,int cy,int cw,int ch){
+    PromptData *p=w->data; gfx_text(cx+20,cy+16,p->label,theme.win_text); ui_field(cx+20,cy+42,cw-40,p->text,true);
+    ui_button(cx+cw-190,cy+ch-46,80,30,"OK",mouse_x(),mouse_y()); ui_button(cx+cw-100,cy+ch-46,80,30,"Cancel",mouse_x(),mouse_y());
+}
+static void pr_done(Window *w,bool ok){ PromptData *p=w->data; if(ok&&p->cb) p->cb(p->text,p->ctx); wm_close(w); }
+static void pr_mouse(Window *w,int lx,int ly,int b,int ev){
+    (void)b; if(ev!=MOUSE_DOWN) return; int cw=w->w-2, ch=w->h-TITLE_H-2;
+    if(in_rect(lx,ly,cw-190,ch-46,80,30)) pr_done(w,true); else if(in_rect(lx,ly,cw-100,ch-46,80,30)) pr_done(w,false);
+}
+static void pr_key(Window *w,int k,int m){
+    (void)m; PromptData *p=w->data; size_t l=strlen(p->text);
+    if(k=='\n') pr_done(w,true); else if(k==27) pr_done(w,false); else if(k=='\b'){ if(l) p->text[l-1]=0; }
+    else if(k>=32&&k<127&&l<70){ p->text[l]=(char)k; p->text[l+1]=0; }
+}
+static void pr_close(Window *w){ kfree(w->data); }
+void wm_prompt(const char *title,const char *label,const char *initial,void (*cb)(const char *,void *),void *ctx){
+    Window *w=wm_create_i("notepad",title,400,176); if(!w) return;
+    PromptData *p=kzalloc(sizeof *p); strlcpy_(p->label,label,sizeof p->label); strlcpy_(p->text,initial?initial:"",sizeof p->text); p->cb=cb; p->ctx=ctx;
+    w->data=p; w->fixed=true; w->draw=pr_draw; w->on_mouse=pr_mouse; w->on_key=pr_key; w->on_close=pr_close; wm_focus(w);
+}
+
+static Window *hit_fwd(int x,int y);
+bool wm_hit_any(int x,int y){ return hit_fwd(x,y)!=0; }
+static Window *hit_fwd(int x,int y){
+    for(int i=nwin-1;i>=0;i--){ Window *w=wins[i]; if(!w->minimized && in_rect(x,y,w->x,w->y,w->w,w->h)) return w; }
+    return 0;
 }

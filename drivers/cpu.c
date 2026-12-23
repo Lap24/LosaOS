@@ -83,3 +83,10 @@ void cpu_brand(char out[49]){
     }
     out[48]=0; char *p=out; while(*p==' ') p++; if(p!=out) memmove(out,p,strlen(p)+1);
 }
+
+/* enable SSE so fp-using files (desktop/ttf.c) can run; the rest of the kernel stays integer-only */
+void cpu_enable_sse(void){
+    uint64_t cr0, cr4;
+    __asm__ volatile("mov %%cr0,%0":"=r"(cr0)); cr0&=~(1ull<<2); cr0|=(1ull<<1); __asm__ volatile("mov %0,%%cr0"::"r"(cr0));
+    __asm__ volatile("mov %%cr4,%0":"=r"(cr4)); cr4|=(3ull<<9); __asm__ volatile("mov %0,%%cr4"::"r"(cr4));
+}

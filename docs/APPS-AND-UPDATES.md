@@ -39,15 +39,20 @@ label  id x y "text"                       text
 button id x y w h "text" handler           button; calls handler when clicked
 input  id x y w "initial" [handler]        text box; handler runs on Enter
 canvas id x y w h handler                  drawing area; handler gets mx, my, btn (1 while pressed)
+checkbox id x y "text" [handler]            tick box (checked(id) = 1/0)
+slider id x y w min max handler            slider (value(id)); handler runs while dragging
+progress id x y w h                        progress bar, 0..100 (set id n)
 rect   x y w h 0xRRGGBB                    coloured box
 timer  ms handler        onkey handler     periodic handler / key handler (variable: key)
 handler_name:                              starts a handler (a block of statements until the next label)
   x = expr            set id expr          variables / change text of label, button, input
   if expr ... else ... end      while expr ... end      call handler      return      exit
   msgbox expr
-  plot c x y col      line c x1 y1 x2 y2 col      fillrect c x y w h col      clear c col
+  plot c x y col      line c x1 y1 x2 y2 col      fillrect c x y w h col      clear c col      circle c x y r col
+  save key expr (remember between runs)      toast expr      title expr
 expressions: numbers (123, 0xFF00FF), "strings", + - * / %, == != < > <= >=, and or not, ( )
-functions:   text(id) len(s) str(n) num(s) mid(s,start,len) chr(n) rnd(n) ticks()
+functions:   text(id) value(id) checked(id) load("key") len(s) str(n) num(s) mid(s,start,len) chr(n) rnd(n) ticks()
+             hour() minute() second() day() month() year()  sin(deg) cos(deg) (x1000)  abs(n) min(a,b) max(a,b)
 ```
 A handler named `start` runs once when the app opens. Scripts are sandboxed: they can only touch their own window,
 and a script that runs too long is stopped.

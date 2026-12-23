@@ -6,7 +6,7 @@
 #include <stdarg.h>
 
 #define LOSA_NAME     "Losa OS"
-#define LOSA_VERSION  "26.12.20"
+#define LOSA_VERSION  "26.12.23"
 #define LOSA_CODENAME "Dawn"
 
 /* ---- boot information gathered from the bootloader ---- */

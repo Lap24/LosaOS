@@ -30,10 +30,10 @@ static void o_draw(Window *w,int cx,int cy,int cw,int ch){
     gfx_text(cx+16+17*CW,cy+14,o->nic,o->has_nic?RGB(30,130,60):RGB(180,60,50));
     gfx_text(cx+16,cy+36,"Network stack:   not implemented yet (drivers/ has no NIC driver)",theme.win_text);
     gfx_rect(cx+16,cy+64,cw-32,1,theme.border);
-    gfx_text(cx+16,cy+74,"Server              Host                          Purpose",theme.win_text);
+    gfx_mono(cx+16,cy+74,"Server              Host                          Purpose",theme.win_text);
     for(int i=0;i<o->n;i++){
         ksnprintf(l,sizeof l,"%-19s %-29s %s",o->srv[i].name,o->srv[i].host,o->srv[i].purpose);
-        gfx_text(cx+16,cy+98+i*22,l,theme.win_text);
+        gfx_mono(cx+16,cy+98+i*22,l,theme.win_text);
     }
     ui_button(cx+16,cy+98+o->n*22+16,160,30,"Check connection",mouse_x(),mouse_y());
     gfx_text(cx+190,cy+98+o->n*22+23,o->status,theme.win_text);

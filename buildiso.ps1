@@ -162,7 +162,9 @@ Step "Compiling $($sources.Count) source files"
 $objs = @()
 foreach ($s in $sources) {
     $o = Join-Path $objDir ((RelPath $Root $s.FullName).Replace('/','_') + '.o')
-    & $clang @cflags -c $s.FullName -o $o
+    $fl = $cflags
+    if ($s.Name -eq 'ttf.c') { $fl = @($cflags | Where-Object { $_ -ne '-mgeneral-regs-only' }) + @('-msse2','-fno-math-errno') }   # the font renderer needs SSE
+    & $clang @fl -c $s.FullName -o $o
     if ($LASTEXITCODE -ne 0) { Fail "compile failed: $($s.Name)" }
     $objs += $o
 }

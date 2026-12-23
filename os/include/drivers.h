@@ -5,7 +5,7 @@
 /* serial.c */
 void serial_init(void); void serial_putc(char c);
 /* cpu.c : GDT, IDT, exceptions, PIC */
-void gdt_init(void); void idt_init(void); void pic_init(void);
+void gdt_init(void); void idt_init(void); void pic_init(void); void cpu_enable_sse(void);
 typedef void (*irq_fn)(void);
 void irq_register(int irq, irq_fn fn); void pic_unmask(int irq);
 void cpu_vendor(char out[13]); void cpu_brand(char out[49]);
@@ -17,7 +17,7 @@ void video_init(void); void video_present(const uint32_t *backbuffer);
 /* input: keyboard.c + mouse.c share one event queue (input.c) */
 enum { EV_KEY = 1, EV_MOUSE = 2 };
 enum { MOD_SHIFT = 1, MOD_CTRL = 2, MOD_ALT = 4 };
-enum { KEY_UP = 0x100, KEY_DOWN, KEY_LEFT, KEY_RIGHT, KEY_HOME, KEY_END, KEY_DEL, KEY_PGUP, KEY_PGDN };
+enum { KEY_UP = 0x100, KEY_DOWN, KEY_LEFT, KEY_RIGHT, KEY_HOME, KEY_END, KEY_DEL, KEY_PGUP, KEY_PGDN, KEY_PRTSC };
 typedef struct { int type; int key, mods; int x, y, buttons; } InputEvent;
 void input_init(void);                  /* keyboard + mouse */
 bool input_pop(InputEvent *e);          /* interrupt-safe   */

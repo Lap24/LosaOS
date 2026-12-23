@@ -1,4 +1,4 @@
-# Losa OS
+# Losa OS 26.12.20 "Dawn"
 
 A from-scratch x86_64 operating system: its own kernel, drivers, graphical desktop, apps, installer and
 app store. It boots from an ISO (BIOS) in VMware, VirtualBox, QEMU or on a CD.
@@ -44,16 +44,31 @@ The ISO is written by `tools\LosaIso.cs` - no xorriso, no WSL, no cross-compiler
 * Boot menu: *Losa OS (Live Desktop)* or *Install Losa OS*.
 
 ## What is in it
-* Kernel: Limine boot protocol, own GDT/IDT, PIC, 100 Hz timer, heap, in-memory file system loaded from the initrd,
-  exception handler with panic screen, ACPI power-off / reboot.
-* Desktop: rounded windows with shadows, icon set, translucent taskbar (bottom or top) with clock, searchable start menu,
-  desktop icons, **Settings** (4 themes, 8 accent colors, 5 wallpapers, light/dark, taskbar position, 12/24 h clock, icons on/off;
-  saved to /etc/losa/settings.conf), OS update check.
-* Apps: Files, Terminal, Notepad, App Store, Calculator, Snake, Online, About, Settings, plus any installed **LosaScript (.las)** app.
-* App Store: Apps / Installed / Updates / System tabs, search, install, remove, open, update-all, apply OS updates.
-* `apt install|remove|search|list|show|upgrade` and `update` / `update apply` in the Terminal - they install real `.las` apps
-  from the bundled repo. `apt install chrome` tells you Linux packages can't run (no Linux userland).
-* Installer: disk picker, user/computer name, package selection from `installer/packages.idk`, writes partition table + LosaFS image.
+* **Kernel**: Limine boot, own GDT/IDT, PIC, 100 Hz timer, heap, in-memory file system loaded from the initrd, SSE for the font
+  renderer only, panic screen, ACPI power-off / reboot.
+* **Desktop (26.12.20)**: antialiased Roboto text (TrueType), rounded windows with shadows, window **snapping** (drag to an edge),
+  **Alt+Tab**, translucent taskbar (bottom/top), searchable start menu, desktop icons + big clock widget, **right-click menu**,
+  **quick panel with calendar** (click the clock), notifications, **lock screen**, **screenshots** (PrtSc -> /home/losa/Pictures).
+* **Settings**: 4 themes, 8 accents, 5 wallpapers, light/dark, taskbar position, 12/24 h clock, icons/widget on/off, OS updates.
+* **Apps**: Files (places, rename, copy/paste), Terminal (apt, update, cp mv grep wc head tree run shot ...), Notepad, App Store,
+  Task Manager (memory graph, end task), Clock (analog, stopwatch, timer), Image Viewer (BMP), Calculator, Snake, Online, About.
+* **LosaScript apps** (.las): labels, buttons, inputs, checkboxes, sliders, progress bars, canvases, timers, save/load, time and
+  trig functions. 10 examples in `apps/repo-samples` (hello, paint, stopwatch, todo, guess, analog clock, notes, color mixer, pomodoro, tic-tac-toe).
+* **App Store / apt**: Apps / Installed / Updates / System tabs; `apt install|remove|search|list|show|upgrade`; OS updates from
+  `losa-update-<version>.tar` release files (see docs/APPS-AND-UPDATES.md).
+* **Installer**: disk picker, user/computer name, package selection from `installer/packages.idk`, writes partition table + LosaFS image.
+
+### Shortcuts
+Alt+Tab switch window | Ctrl+Alt+T terminal | Ctrl+Alt+L lock | PrtSc screenshot | drag a window to the left/right/top edge to snap |
+start menu: just type to search.
+
+### Why C and not JavaScript?
+The kernel UI is C because a JavaScript UI would need a JS engine inside the kernel (plus a libc, floating point, a heap model).
+Instead the UI toolkit uses real TrueType fonts and vector-style drawing, and *apps* are written in LosaScript, a small safe
+scripting language built for this OS (docs/APPS-AND-UPDATES.md).
+
+### Third-party files
+Roboto fonts (Apache-2.0, `os/rootfs/usr/share/fonts`), stb_truetype (public domain, `desktop/stb_truetype.h`), Limine bootloader (BSD-2, downloaded at build).
 
 ## online/ is owner-sealed
 `buildiso.ps1 -OwnerInit` (owner, once) -> `-SealOnline` after owner edits -> everyone else's builds fail if online/
@@ -68,5 +83,5 @@ Also set the handle in `.github/CODEOWNERS` and `online/OWNERS`.
 * **Installed disks are not bootable yet** (installer writes files, not boot code; kernel can't mount LosaFS yet).
 * Kernel updates in a release tar are stored but only take effect in a new ISO.
 * Not supported yet: UEFI boot, USB keyboard/mouse (PS/2 emulation only), SATA/NVMe, sound, GPU acceleration, SMP, user-space processes.
-* Tested in QEMU only (boot, desktop, all apps, settings, store, apt, updates, installer). VMware / VirtualBox / real hardware are
+* Tested in QEMU only (boot, desktop, all apps, settings, store, apt, updates, snapping, lock screen, screenshots, installer). VMware / VirtualBox / real hardware are
   untested. `buildiso.ps1` was exercised with PowerShell 7 on Linux, not yet on Windows itself.

@@ -60,7 +60,7 @@ void kmain(void){
     }
 
     /* CPU + interrupts + devices */
-    gdt_init(); idt_init(); pic_init(); timer_init();
+    gdt_init(); cpu_enable_sse(); idt_init(); pic_init(); timer_init();
     video_init(); input_init(); pci_scan(); ata_init();
     sti();
     kprintf("heap %lu MiB, usable RAM %lu MiB, fb %ux%u\n",(unsigned long)(heap_total()>>20),(unsigned long)(g_boot.mem_usable>>20),g_boot.fb_w,g_boot.fb_h);
@@ -68,7 +68,7 @@ void kmain(void){
     if(g_boot.initrd) fs_load_tar(g_boot.initrd,g_boot.initrd_size);
     kprintf("ramfs: %lu files\n",(unsigned long)fs_total_files());
 
-    gfx_init();
+    ttf_init(); gfx_init();
     bool install = false;
     for(const char *c=g_boot.cmdline;*c;c++) if(!strncmp(c,"mode=install",12)) install=true;
     desktop_run(install);

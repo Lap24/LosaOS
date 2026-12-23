@@ -24,7 +24,7 @@ static void c_draw(Window *w,int cx,int cy,int cw,int ch){
     Calc *c=w->data; (void)ch;
     gfx_rect(cx+12,cy+12,cw-24,48,RGB(20,24,32)); char b[40];
     if(c->err) strlcpy_(b,"Error",sizeof b); else ksnprintf(b,sizeof b,"%lld",c->cur);
-    gfx_text_big(cx+cw-24-(int)strlen(b)*16,cy+20,b,RGB(120,230,150));
+    gfx_text_big(cx+cw-24-gfx_text_big_w(b),cy+16,b,RGB(120,230,150));
     for(int r=0;r<5;r++) for(int k=0;k<4;k++) if(keys[r][k][0]) ui_button(cx+12+k*70,cy+72+r*48,64,42,keys[r][k],mouse_x(),mouse_y());
 }
 static void c_mouse(Window *w,int lx,int ly,int b,int ev){

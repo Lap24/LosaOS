@@ -23,6 +23,7 @@ void kbd_byte(uint8_t b){
         case 0x53: emit(KEY_DEL); break;  case 0x49: emit(KEY_PGUP); break;
         case 0x51: emit(KEY_PGDN); break; case 0x1C: emit('\n'); break;
         case 0x35: emit('/'); break;
+        case 0x37: emit(KEY_PRTSC); break;
         }
         return;
     }

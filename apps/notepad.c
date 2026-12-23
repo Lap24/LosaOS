@@ -49,7 +49,7 @@ static void n_draw(Window *w,int cx,int cy,int cw,int ch){
     if(crow>=n->top && crow<n->top+n->rows && ((timer_ticks()/50)&1)) gfx_rect(n->tx+ccol*CW,n->ty+(crow-n->top)*CH,2,CH,theme.win_text);
     gfx_rect(cx,cy+ch-24,cw,24,theme.bar);
     char st[120]; ksnprintf(st,sizeof st,"Ln %d, Col %d   %d chars   %s%s",crow+1,ccol+1,n->len,n->dirty?"[modified] ":"",n->status);
-    gfx_text(cx+8,cy+ch-20,st,theme.win_text);
+    gfx_text(cx+8,cy+ch-22,st,theme.win_text);
 }
 static void n_key(Window *w,int k,int m){
     Note *n=w->data; n->status[0]=0;

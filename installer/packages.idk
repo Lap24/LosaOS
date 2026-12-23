@@ -19,18 +19,18 @@
 @repo losa-extra | https://repo.losa.example/extra
 
 # ---- system -----------------------------------------------------------------
-kernel        | 0.1.0 | system   | required | builtin:kernel   | Losa kernel, boot files and memory manager
-drivers       | 0.1.0 | system   | required | builtin:drivers  | Display, PS/2 input, ATA disks, PCI, timer, RTC, power
-desktop       | 0.1.0 | system   | required | builtin:desktop  | Window manager, taskbar and start menu
+kernel        | 26.12.20 | system   | required | builtin:kernel   | Losa kernel, boot files and memory manager
+drivers       | 26.12.20 | system   | required | builtin:drivers  | Display, PS/2 input, ATA disks, PCI, timer, RTC, power
+desktop       | 26.12.20 | system   | required | builtin:desktop  | Window manager, taskbar and start menu
 
 # ---- built-in apps -----------------------------------------------------------
-files         | 0.1.0 | desktop  | default  | builtin:files    | File Manager
-store         | 0.1.0 | desktop  | default  | builtin:store    | App Store
-terminal      | 0.1.0 | tools    | default  | builtin:terminal | Terminal with a small shell
-notepad       | 0.1.0 | tools    | default  | builtin:notepad  | Text editor
-calc          | 0.1.0 | tools    | default  | builtin:calc     | Calculator
-online        | 0.1.0 | network  | default  | builtin:online   | Server connections and status
-snake         | 0.1.0 | games    | optional | builtin:snake    | Classic snake game
+files         | 26.12.20 | desktop  | default  | builtin:files    | File Manager
+store         | 26.12.20 | desktop  | default  | builtin:store    | App Store
+terminal      | 26.12.20 | tools    | default  | builtin:terminal | Terminal with a small shell
+notepad       | 26.12.20 | tools    | default  | builtin:notepad  | Text editor
+calc          | 26.12.20 | tools    | default  | builtin:calc     | Calculator
+online        | 26.12.20 | network  | default  | builtin:online   | Server connections and status
+snake         | 26.12.20 | games    | optional | builtin:snake    | Classic snake game
 
 # ---- internet ----------------------------------------------------------------
 losa-browser  | 1.0   | internet | optional | losa:internet/browser.lpk | Losa web browser

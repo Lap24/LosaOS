@@ -12,8 +12,10 @@
  *
  * Statements: x = expr | set id expr | if/else/end | while/end | call h | return | exit | msgbox expr
  *             plot c x y col | line c x1 y1 x2 y2 col | fillrect c x y w h col | clear c col
- * Declarations: window label button input canvas rect timer onkey
- * Functions: text(id) len(s) str(n) num(s) mid(s,start,len) chr(n) rnd(n) ticks()
+ *             circle c x y r col | save key expr | toast expr | title expr
+ * Declarations: window label button input canvas rect timer onkey checkbox slider progress
+ * Functions: text(id) value(id) checked(id) load(key) len(s) str(n) num(s) mid(s,start,len) chr(n) rnd(n) ticks()
+ *            hour() minute() second() day() month() year() sin(deg) cos(deg) abs(n) min(a,b) max(a,b)
  * Event variables: mx my btn (canvas)  key (onkey)
  */
 #include "ui.h"
@@ -26,8 +28,8 @@
 #define STEP_LIMIT 300000
 typedef struct { bool str; long long n; char s[96]; } Val;
 typedef struct { char name[20]; Val v; } Var;
-enum { W_LABEL=1, W_BUTTON, W_INPUT, W_CANVAS, W_RECT };
-typedef struct { int t; char id[20], hname[20]; int x,y,w,h; char text[96]; uint32_t color; uint32_t *px; } Widget;
+enum { W_LABEL=1, W_BUTTON, W_INPUT, W_CANVAS, W_RECT, W_CHECK, W_SLIDER, W_PROGRESS };
+typedef struct { int t; char id[20], hname[20]; int x,y,w,h; char text[96]; uint32_t color; uint32_t *px; int val, mn, mx; } Widget;
 typedef struct {
     char *src; char *line[MAXL]; int nl; int match[MAXL];
     struct { char name[20]; int line; } hd[MAXH]; int nh;
@@ -50,6 +52,16 @@ static Var *getvar(Script *s,const char *name,bool create){
     Var *v=&s->var[s->nv++]; strlcpy_(v->name,name,sizeof v->name); v->v=vn(0); return v;
 }
 static Widget *getw(Script *s,const char *id){ for(int i=0;i<s->nw;i++) if(!strcmp(s->wd[i].id,id)) return &s->wd[i]; return 0; }
+static void kv_path(Script *s,char *o,size_t n){ char nm[32]; int k=0; for(const char *c=s->name;*c&&k<30;c++){ char ch=*c; if(ch>='A'&&ch<='Z') ch+=32; if((ch>='a'&&ch<='z')||(ch>='0'&&ch<='9')) nm[k++]=ch; } nm[k]=0; if(!k) strlcpy_(nm,"app",sizeof nm); ksnprintf(o,n,"/var/lib/losa/appdata/%s.conf",nm); }
+static void kv_get(Script *s,const char *key,char *out,size_t on){
+    char path[80]; kv_path(s,path,sizeof path); const char *t=fs_text(path); out[0]=0; size_t kl=strlen(key);
+    while(t&&*t){ if(!strncmp(t,key,kl)&&t[kl]=='='){ size_t i=0; const char *v=t+kl+1; while(*v&&*v!='\n'&&i+1<on) out[i++]=*v++; out[i]=0; return; } while(*t&&*t!='\n') t++; if(*t) t++; }
+}
+static void kv_set(Script *s,const char *key,const char *val){
+    char path[80]; kv_path(s,path,sizeof path); const char *t=fs_text(path); size_t cap=(t?strlen(t):0)+strlen(key)+strlen(val)+8; char *o=kzalloc(cap); size_t n=0, kl=strlen(key);
+    while(t&&*t){ const char *e=t; while(*e&&*e!='\n') e++; size_t l=(size_t)(e-t); if(!(l>kl&&!strncmp(t,key,kl)&&t[kl]=='=')){ memcpy(o+n,t,l); n+=l; o[n++]='\n'; } t=*e?e+1:e; }
+    n+=(size_t)ksnprintf(o+n,cap-n,"%s=%s\n",key,val); fs_write(path,o,n); kfree(o);
+}
 static int ident(const char **p,char *o,size_t n){ ws(p); size_t i=0; while(idc(**p)){ if(i+1<n) o[i++]=**p; (*p)++; } o[i]=0; return (int)i; }
 
 static Val e_or(Script *s,const char **p);
@@ -66,10 +78,20 @@ static Val e_prim(Script *s,const char **p){
         char id[20]; ident(p,id,sizeof id);
         if(**p=='('){
             (*p)++; Val a=vn(0),b=vn(0),c=vn(0); char wid[20]; wid[0]=0;
-            if(!strcmp(id,"text")){ ident(p,wid,sizeof wid); }
+            if(!strcmp(id,"text")||!strcmp(id,"value")||!strcmp(id,"checked")){ ident(p,wid,sizeof wid); }
+            else if(!strcmp(id,"load")){ ws(p); if(**p=='"'){ char kb[40]; int i=0; (*p)++; while(**p&&**p!='"'){ if(i<39) kb[i++]=**p; (*p)++; } kb[i]=0; if(**p=='"') (*p)++; strlcpy_(wid,kb,sizeof wid); } else ident(p,wid,sizeof wid); }
             else { ws(p); if(**p!=')'){ a=e_or(s,p); ws(p); if(**p==','){ (*p)++; b=e_or(s,p); ws(p); if(**p==','){ (*p)++; c=e_or(s,p); } } } }
             ws(p); if(**p==')') (*p)++; else fail(s,"missing ) in call");
             if(!strcmp(id,"text")){ Widget *w=getw(s,wid); return w?vs(w->text):vs(""); }
+            if(!strcmp(id,"value")||!strcmp(id,"checked")){ Widget *w=getw(s,wid); return vn(w?w->val:0); }
+            if(!strcmp(id,"load")){ char o[96]; kv_get(s,wid,o,sizeof o); return vs(o); }
+            if(!strcmp(id,"hour")||!strcmp(id,"minute")||!strcmp(id,"second")||!strcmp(id,"day")||!strcmp(id,"month")||!strcmp(id,"year")){
+                DateTime d; rtc_read(&d); return vn(id[0]=='h'?d.hour:id[0]=='d'?d.day:id[0]=='y'?d.year:!strcmp(id,"minute")?d.min:!strcmp(id,"second")?d.sec:d.month); }
+            if(!strcmp(id,"sin")) return vn(isin((int)tonum(&a)));
+            if(!strcmp(id,"cos")) return vn(icos((int)tonum(&a)));
+            if(!strcmp(id,"abs")){ long long x=tonum(&a); return vn(x<0?-x:x); }
+            if(!strcmp(id,"min")){ long long x=tonum(&a),y=tonum(&b); return vn(x<y?x:y); }
+            if(!strcmp(id,"max")){ long long x=tonum(&a),y=tonum(&b); return vn(x>y?x:y); }
             if(!strcmp(id,"len")){ char t[96]; tostr(&a,t,sizeof t); return vn((long long)strlen(t)); }
             if(!strcmp(id,"str")){ char t[96]; tostr(&a,t,sizeof t); return vs(t); }
             if(!strcmp(id,"num")) return vn(tonum(&a));
@@ -130,12 +152,19 @@ static int exec(Script *s,int pc){
     if(kw(p,"return")) return -1;
     if(kw(p,"exit")){ if(s->win) wm_close(s->win); return -1; }
     if(kw(p,"call")){ p+=4; char h[20]; ident(&p,h,sizeof h); int l=find_handler(s,h); if(l<0) fail(s,"unknown handler"); else if(s->depth<8) run_handler(s,l+1); return pc+1; }
-    if(kw(p,"set")){ p+=3; char id[20]; ident(&p,id,sizeof id); Widget *w=getw(s,id); Val v=e_or(s,&p); if(w) tostr(&v,w->text,sizeof w->text); else fail(s,"unknown widget"); wm_dirty(); return pc+1; }
+    if(kw(p,"set")){ p+=3; char id[20]; ident(&p,id,sizeof id); Widget *w=getw(s,id); Val v=e_or(s,&p);
+        if(!w) fail(s,"unknown widget"); else if(w->t==W_CHECK||w->t==W_SLIDER||w->t==W_PROGRESS){ w->val=(int)tonum(&v); if(w->t!=W_CHECK){ if(w->val<w->mn) w->val=w->mn; if(w->val>w->mx) w->val=w->mx; } } else tostr(&v,w->text,sizeof w->text);
+        wm_dirty(); return pc+1; }
+    if(kw(p,"save")){ p+=4; char k[40]; bool q; token(&p,k,sizeof k,&q); Val v=e_or(s,&p); char t[96]; tostr(&v,t,sizeof t); kv_set(s,k,t); return pc+1; }
+    if(kw(p,"toast")){ p+=5; Val v=e_or(s,&p); char t[96]; tostr(&v,t,sizeof t); wm_toast(t); return pc+1; }
+    if(kw(p,"title")){ p+=5; Val v=e_or(s,&p); if(s->win){ tostr(&v,s->win->title,sizeof s->win->title); } return pc+1; }
     if(kw(p,"msgbox")){ p+=6; Val v=e_or(s,&p); char t[96]; tostr(&v,t,sizeof t); wm_msgbox(s->name[0]?s->name:"App",t); return pc+1; }
-    if(kw(p,"plot")||kw(p,"line")||kw(p,"fillrect")||kw(p,"clear")){
+    if(kw(p,"plot")||kw(p,"line")||kw(p,"fillrect")||kw(p,"clear")||kw(p,"circle")){
         char cmd[12]; ident(&p,cmd,sizeof cmd); char cid[20]; ident(&p,cid,sizeof cid); Widget *w=getw(s,cid);
         if(!w||w->t!=W_CANVAS){ fail(s,"not a canvas"); return -1; }
-        if(!strcmp(cmd,"clear")){ uint32_t c=(uint32_t)targ(s,&p); for(int i=0;i<w->w*w->h;i++) w->px[i]=c; }
+        if(!strcmp(cmd,"circle")){ long long cx=targ(s,&p),cy=targ(s,&p),r=targ(s,&p); uint32_t c=(uint32_t)targ(s,&p); if(r>300) r=300;
+            for(long long j=-r;j<=r;j++) for(long long i=-r;i<=r;i++) if(i*i+j*j<=r*r){ long long X=cx+i,Y=cy+j; if(X>=0&&Y>=0&&X<w->w&&Y<w->h) w->px[Y*w->w+X]=c; } }
+        else if(!strcmp(cmd,"clear")){ uint32_t c=(uint32_t)targ(s,&p); for(int i=0;i<w->w*w->h;i++) w->px[i]=c; }
         else if(!strcmp(cmd,"plot")){ long long x=targ(s,&p),y=targ(s,&p); uint32_t c=(uint32_t)targ(s,&p); if(x>=0&&y>=0&&x<w->w&&y<w->h) w->px[y*w->w+x]=c; }
         else if(!strcmp(cmd,"fillrect")){ long long x=targ(s,&p),y=targ(s,&p),ww=targ(s,&p),hh=targ(s,&p); uint32_t c=(uint32_t)targ(s,&p);
             for(long long j=y;j<y+hh;j++) for(long long i=x;i<x+ww;i++) if(i>=0&&j>=0&&i<w->w&&j<w->h) w->px[j*w->w+i]=c; }
@@ -163,7 +192,7 @@ static bool declare(Script *s,const char *p){
     if(kw(p,"timer")){ p+=5; s->timer_ms=(int)targ(s,&p); token(&p,s->ontimer,sizeof s->ontimer,0); return true; }
     if(kw(p,"onkey")){ p+=5; token(&p,s->onkey,sizeof s->onkey,0); return true; }
     int type=0; if(kw(p,"label")){ type=W_LABEL; p+=5; } else if(kw(p,"button")){ type=W_BUTTON; p+=6; } else if(kw(p,"input")){ type=W_INPUT; p+=5; }
-    else if(kw(p,"canvas")){ type=W_CANVAS; p+=6; } else if(kw(p,"rect")){ type=W_RECT; p+=4; }
+    else if(kw(p,"canvas")){ type=W_CANVAS; p+=6; } else if(kw(p,"checkbox")){ type=W_CHECK; p+=8; } else if(kw(p,"slider")){ type=W_SLIDER; p+=6; } else if(kw(p,"progress")){ type=W_PROGRESS; p+=8; } else if(kw(p,"rect")){ type=W_RECT; p+=4; }
     if(!type) return false;
     if(s->nw>=MAXW){ fail(s,"too many widgets"); return true; }
     Widget *w=&s->wd[s->nw++]; memset(w,0,sizeof *w); w->t=type;
@@ -172,6 +201,9 @@ static bool declare(Script *s,const char *p){
     if(type==W_LABEL){ token(&p,t,sizeof t,&q); strlcpy_(w->text,t,sizeof w->text); }
     else if(type==W_BUTTON){ w->w=(int)targ(s,&p); w->h=(int)targ(s,&p); token(&p,t,sizeof t,&q); strlcpy_(w->text,t,sizeof w->text); token(&p,w->hname,sizeof w->hname,0); }
     else if(type==W_INPUT){ w->w=(int)targ(s,&p); w->h=26; token(&p,t,sizeof t,&q); strlcpy_(w->text,t,sizeof w->text); token(&p,w->hname,sizeof w->hname,0); }
+    else if(type==W_CHECK){ token(&p,t,sizeof t,&q); strlcpy_(w->text,t,sizeof w->text); token(&p,w->hname,sizeof w->hname,0); w->w=200; w->h=20; }
+    else if(type==W_SLIDER){ w->w=(int)targ(s,&p); w->mn=(int)targ(s,&p); w->mx=(int)targ(s,&p); w->val=w->mn; w->h=22; token(&p,w->hname,sizeof w->hname,0); }
+    else if(type==W_PROGRESS){ w->w=(int)targ(s,&p); w->h=(int)targ(s,&p); w->mn=0; w->mx=100; }
     else { w->w=(int)targ(s,&p); w->h=(int)targ(s,&p); token(&p,w->hname,sizeof w->hname,0);
         if(w->w<1||w->h<1||w->w*w->h>480*400){ fail(s,"canvas too large"); return true; }
         w->px=kmalloc((size_t)w->w*w->h*4); if(!w->px){ fail(s,"out of memory"); return true; } for(int i=0;i<w->w*w->h;i++) w->px[i]=0xFFFFFF; }
@@ -207,6 +239,10 @@ static void sc_draw(Window *w,int cx,int cy,int cw,int ch){
         case W_LABEL: gfx_text(cx+d->x,cy+d->y,d->text,theme.win_text); break;
         case W_BUTTON: ui_button(cx+d->x,cy+d->y,d->w,d->h,d->text,mx,my); break;
         case W_INPUT: ui_field(cx+d->x,cy+d->y,d->w,d->text,s->focus==i); break;
+        case W_CHECK: ui_checkbox(cx+d->x,cy+d->y,d->val!=0,d->text); break;
+        case W_SLIDER: { int span=d->mx>d->mn?d->mx-d->mn:1; int kx=d->x+(d->val-d->mn)*d->w/span;
+            gfx_rrect(cx+d->x,cy+d->y+8,d->w,6,3,theme.border); gfx_rrect(cx+d->x,cy+d->y+8,kx-d->x+1,6,3,theme.accent); gfx_circle(cx+kx,cy+d->y+11,9,theme.border); gfx_circle(cx+kx,cy+d->y+11,7,theme.accent); break; }
+        case W_PROGRESS: { int span=d->mx>d->mn?d->mx-d->mn:1; int fw=(d->val-d->mn)*d->w/span; gfx_rrect(cx+d->x,cy+d->y,d->w,d->h,d->h/2,theme.border); if(fw>2) gfx_rrect(cx+d->x,cy+d->y,fw,d->h,d->h/2,theme.accent); break; }
         case W_CANVAS:
             gfx_frame(cx+d->x-1,cy+d->y-1,d->w+2,d->h+2,theme.border);
             for(int j=0;j<d->h;j++){ int i0=0; while(i0<d->w){ uint32_t c=d->px[j*d->w+i0]; int i1=i0+1; while(i1<d->w&&d->px[j*d->w+i1]==c) i1++; gfx_rect(cx+d->x+i0,cy+d->y+j,i1-i0,1,c); i0=i1; } }
@@ -221,12 +257,15 @@ static void sc_mouse(Window *w,int lx,int ly,int b,int ev){
         for(int i=s->nw-1;i>=0;i--){ Widget *d=&s->wd[i];
             if(d->t==W_BUTTON&&in_rect(lx,ly,d->x,d->y,d->w,d->h)){ call_named(s,d->hname); check(s); return; }
             if(d->t==W_INPUT&&in_rect(lx,ly,d->x,d->y,d->w,26)){ s->focus=i; return; }
+            if(d->t==W_CHECK&&in_rect(lx,ly,d->x,d->y,d->w,20)){ d->val=!d->val; call_named(s,d->hname); check(s); return; }
+            if(d->t==W_SLIDER&&in_rect(lx,ly-0,d->x-8,d->y,d->w+16,22)){ s->cap=i; break; }
             if(d->t==W_CANVAS&&in_rect(lx,ly,d->x,d->y,d->w,d->h)){ s->cap=i; break; }
         }
         if(s->cap<0){ s->focus=-1; return; }
     }
     if(s->cap<0) return;
     Widget *c=&s->wd[s->cap]; bool down=(ev!=MOUSE_UP);
+    if(c->t==W_SLIDER){ int span=c->mx-c->mn; int v=c->mn+(lx-c->x)*span/(c->w>0?c->w:1); if(v<c->mn) v=c->mn; if(v>c->mx) v=c->mx; c->val=v; call_named(s,c->hname); if(!down) s->cap=-1; check(s); wm_dirty(); return; }
     setv(s,"mx",lx-c->x); setv(s,"my",ly-c->y); setv(s,"btn",down?1:0); call_named(s,c->hname);
     if(!down) s->cap=-1; check(s);
 }

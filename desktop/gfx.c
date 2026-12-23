@@ -58,23 +58,37 @@ void gfx_shadow(int x,int y,int w,int h){      /* soft shadow: thin translucent 
         gfx_rect_a(x-k,y-k+oy+1,1,h+2*k-2,0,a); gfx_rect_a(x+w+k-1,y-k+oy+1,1,h+2*k-2,0,a);
     }
 }
+void gfx_pixel_a(int x,int y,Color c,int a){
+    if(x<cx0||y<cy0||x>=cx1||y>=cy1) return; uint32_t *p=&bb[y*gfx_w+x], d=*p; a+=a>>7; int ia=256-a;
+    *p=((((d&0xFF00FF)*ia+(c&0xFF00FF)*a)>>8)&0xFF00FF)|((((d&0x00FF00)*ia+(c&0x00FF00)*a)>>8)&0x00FF00);
+}
 void gfx_char(int x,int y,char ch,Color c){
     if((uint8_t)ch>127) ch='?';
     const char *g=font8x8_basic[(int)ch];
     for(int r=0;r<8;r++){ uint8_t bits=(uint8_t)g[r]; for(int i=0;i<8;i++) if(bits&(1<<i)){ gfx_pixel(x+i,y+r*2,c); gfx_pixel(x+i,y+r*2+1,c); } }
 }
-void gfx_text(int x,int y,const char *s,Color c){ for(;*s;s++,x+=CW) gfx_char(x,y,*s,c); }
-void gfx_text_big(int x,int y,const char *s,Color c){
-    for(;*s;s++,x+=16){
-        const char *g=font8x8_basic[(uint8_t)*s>127?'?':(int)*s];
-        for(int r=0;r<8;r++) for(int i=0;i<8;i++) if(((uint8_t)g[r])&(1<<i)) gfx_rect(x+i*2,y+r*4,2,4,c);
-    }
+void gfx_mono(int x,int y,const char *s,Color c){ for(;*s;s++,x+=CW) gfx_char(x,y,*s,c); }
+int gfx_mono_w(const char *s){ return (int)strlen(s)*CW; }
+static void bitmap_big(int x,int y,const char *s,Color c){
+    for(;*s;s++,x+=16){ const char *g=font8x8_basic[(uint8_t)*s>127?'?':(int)*s];
+        for(int r=0;r<8;r++) for(int i=0;i<8;i++) if(((uint8_t)g[r])&(1<<i)) gfx_rect(x+i*2,y+r*4,2,4,c); }
 }
-int gfx_text_w(const char *s){ return (int)strlen(s)*CW; }
+void gfx_text(int x,int y,const char *s,Color c){ if(ttf_ready()) ttf_text(FONT_REG,x,y,s,c); else gfx_mono(x,y,s,c); }
+void gfx_text_bold(int x,int y,const char *s,Color c){ if(ttf_ready()) ttf_text(FONT_BOLD,x,y,s,c); else gfx_mono(x,y,s,c); }
+void gfx_text_small(int x,int y,const char *s,Color c){ if(ttf_ready()) ttf_text(FONT_SMALL,x,y+2,s,c); else gfx_mono(x,y,s,c); }
+void gfx_text_big(int x,int y,const char *s,Color c){ if(ttf_ready()) ttf_text(FONT_BIG,x,y,s,c); else bitmap_big(x,y,s,c); }
+void gfx_text_head(int x,int y,const char *s,Color c){ if(ttf_ready()) ttf_text(FONT_HEAD,x,y,s,c); else gfx_mono(x,y,s,c); }
+int gfx_text_w(const char *s){ return ttf_ready()?ttf_text_w(FONT_REG,s):(int)strlen(s)*CW; }
+int gfx_text_bold_w(const char *s){ return ttf_ready()?ttf_text_w(FONT_BOLD,s):(int)strlen(s)*CW; }
+int gfx_text_small_w(const char *s){ return ttf_ready()?ttf_text_w(FONT_SMALL,s):(int)strlen(s)*CW; }
+int gfx_text_big_w(const char *s){ return ttf_ready()?ttf_text_w(FONT_BIG,s):(int)strlen(s)*16; }
+void gfx_text_huge(int x,int y,const char *s,Color c){ if(ttf_ready()) ttf_text(FONT_HUGE,x,y,s,c); else bitmap_big(x,y,s,c); }
+int gfx_text_huge_w(const char *s){ return ttf_ready()?ttf_text_w(FONT_HUGE,s):(int)strlen(s)*16; }
+int gfx_text_head_w(const char *s){ return ttf_ready()?ttf_text_w(FONT_HEAD,s):(int)strlen(s)*CW; }
 void gfx_text_center(int x,int y,int w,const char *s,Color c){ gfx_text(x+(w-gfx_text_w(s))/2,y,s,c); }
 
 /* ---------------- settings + theme ---------------- */
-Theme theme; Settings g_set={ 0,-1,0,0,0,1,1 };
+Theme theme; Settings g_set={ 0,-1,0,0,0,1,1,1 };
 const char *theme_names[THEME_COUNT]={ "Dawn","Dusk","Forest","Slate" };
 const char *accent_names[ACCENT_COUNT]={ "Blue","Purple","Green","Orange","Red","Pink","Teal","Slate" };
 const char *wall_names[WALL_COUNT]={ "Gradient","Aurora","Mountains","Grid","Solid" };
@@ -109,12 +123,12 @@ void settings_load(void){
     const char *t=fs_text("/etc/losa/settings.conf"); if(!t) return;
     g_set.preset=kv_int(t,"preset",0)%THEME_COUNT; g_set.accent=kv_int(t,"accent",-1); g_set.dark=kv_int(t,"dark",0)!=0;
     g_set.wallpaper=kv_int(t,"wallpaper",0)%WALL_COUNT; g_set.taskbar_top=kv_int(t,"taskbar_top",0)!=0;
-    g_set.clock24=kv_int(t,"clock24",1)!=0; g_set.show_icons=kv_int(t,"show_icons",1)!=0;
+    g_set.clock24=kv_int(t,"clock24",1)!=0; g_set.show_icons=kv_int(t,"show_icons",1)!=0; g_set.widget=kv_int(t,"widget",1)!=0;
     if(g_set.preset<0) g_set.preset=0; if(g_set.wallpaper<0) g_set.wallpaper=0;
 }
 void settings_save(void){
-    char b[200]; int n=ksnprintf(b,sizeof b,"preset=%d\naccent=%d\ndark=%d\nwallpaper=%d\ntaskbar_top=%d\nclock24=%d\nshow_icons=%d\n",
-        g_set.preset,g_set.accent,g_set.dark,g_set.wallpaper,g_set.taskbar_top,g_set.clock24,g_set.show_icons);
+    char b[240]; int n=ksnprintf(b,sizeof b,"preset=%d\naccent=%d\ndark=%d\nwallpaper=%d\ntaskbar_top=%d\nclock24=%d\nshow_icons=%d\nwidget=%d\n",
+        g_set.preset,g_set.accent,g_set.dark,g_set.wallpaper,g_set.taskbar_top,g_set.clock24,g_set.show_icons,g_set.widget);
     fs_write("/etc/losa/settings.conf",b,(size_t)n);
 }
 
@@ -195,3 +209,22 @@ void gfx_panic(const char *msg){
         }
     }
 }
+
+/* ---------------- screenshot: 24-bit BMP of the current back buffer ---------------- */
+bool gfx_save_screenshot(char *path_out,size_t n){
+    DateTime d; rtc_read(&d); char path[96];
+    ksnprintf(path,sizeof path,"/home/losa/Pictures/shot-%04d%02d%02d-%02d%02d%02d.bmp",d.year,d.month,d.day,d.hour,d.min,d.sec);
+    int row=(gfx_w*3+3)&~3; size_t size=54+(size_t)row*gfx_h; uint8_t *f=kzalloc(size); if(!f) return false;
+    f[0]='B'; f[1]='M'; uint32_t v=(uint32_t)size; memcpy(f+2,&v,4); v=54; memcpy(f+10,&v,4); v=40; memcpy(f+14,&v,4);
+    v=(uint32_t)gfx_w; memcpy(f+18,&v,4); v=(uint32_t)gfx_h; memcpy(f+22,&v,4); f[26]=1; f[28]=24; v=(uint32_t)(row*gfx_h); memcpy(f+34,&v,4);
+    for(int y=0;y<gfx_h;y++){ uint8_t *o=f+54+(size_t)(gfx_h-1-y)*row; for(int x=0;x<gfx_w;x++){ uint32_t c=bb[y*gfx_w+x]; o[x*3]=(uint8_t)c; o[x*3+1]=(uint8_t)(c>>8); o[x*3+2]=(uint8_t)(c>>16); } }
+    bool ok=fs_write(path,f,size)==0; kfree(f); if(ok&&path_out) strlcpy_(path_out,path,n); return ok;
+}
+
+void gfx_blit(int x,int y,int w,int h,const uint32_t *px){
+    for(int j=0;j<h;j++){ int yy=y+j; if(yy<cy0||yy>=cy1) continue; int x0=x<cx0?cx0:x, x1=x+w>cx1?cx1:x+w; if(x1<=x0) continue;
+        memcpy(&bb[yy*gfx_w+x0],&px[j*w+(x0-x)],(size_t)(x1-x0)*4); }
+}
+static const short sin_tab[91]={0,17,35,52,70,87,105,122,139,156,174,191,208,225,242,259,276,292,309,326,342,358,375,391,407,423,438,454,469,485,500,515,530,545,559,574,588,602,616,629,643,656,669,682,695,707,719,731,743,755,766,777,788,799,809,819,829,839,848,857,866,875,883,891,899,906,914,921,927,934,940,946,951,956,961,966,970,974,978,982,985,988,990,993,995,996,998,999,999,1000,1000};
+int isin(int d){ d%=360; if(d<0) d+=360; if(d<=90) return sin_tab[d]; if(d<=180) return sin_tab[180-d]; if(d<=270) return -sin_tab[d-180]; return -sin_tab[360-d]; }
+int icos(int d){ return isin(d+90); }

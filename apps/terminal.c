@@ -95,6 +95,37 @@ static void cmd_update(Term *t,int argc,char **argv){
     tprintf(t,"Losa OS %s installed.\n",sys_version());
     if(!n) tputs(t,"No newer update files in /var/lib/losa/updates.\n"); for(int i=0;i<n;i++) tprintf(t,"  update available: %s (run 'update apply')\n",up[i].version);
 }
+
+static void tree_rec(Term *t,FsNode *d,int depth){
+    for(FsNode *c=d->child;c;c=c->next){ for(int i=0;i<depth;i++) tputs(t,"   "); tprintf(t,"%s%s\n",c->name,c->dir?"/":""); if(c->dir&&depth<4) tree_rec(t,c,depth+1); }
+}
+static void cmd_more(Term *t,int argc,char **argv,bool *handled){
+    const char *c=argv[0]; char p[128],q[128]; *handled=true;
+    if(!strcmp(c,"cp")||!strcmp(c,"mv")){
+        if(argc<3){ tprintf(t,"usage: %s <from> <to>\n",c); return; } abs_path(t,argv[1],p); abs_path(t,argv[2],q); FsNode *n=fs_find(p); if(!n){ tprintf(t,"%s: %s: no such file\n",c,p); return; }
+        if(!strcmp(c,"mv")){ if(fs_move(p,q)) tputs(t,"mv: cannot move\n"); return; }
+        if(n->dir){ tputs(t,"cp: directories not supported (use the Files app)\n"); return; }
+        FsNode *d=fs_find(q); if(d&&d->dir){ char nq[160]; ksnprintf(nq,sizeof nq,"%s/%s",q,n->name); strlcpy_(q,nq,sizeof q); }
+        if(fs_write(q,n->data?n->data:(uint8_t*)"",n->size)) tputs(t,"cp: failed\n");
+    }
+    else if(!strcmp(c,"grep")){
+        if(argc<3){ tputs(t,"usage: grep <text> <file>\n"); return; } abs_path(t,argv[2],p); const char *tx=fs_text(p); if(!tx){ tputs(t,"grep: cannot read\n"); return; }
+        size_t pl=strlen(argv[1]); const char *l=tx; int ln=1;
+        while(*l){ const char *e=l; while(*e&&*e!='\n') e++; bool hit=false; for(const char *s2=l;s2+pl<=e&&!hit;s2++) if(!strncmp(s2,argv[1],pl)) hit=true;
+            if(hit){ tprintf(t,"%d: ",ln); for(const char *s2=l;s2<e;s2++) tputc(t,*s2); tputc(t,'\n'); } l=*e?e+1:e; ln++; }
+    }
+    else if(!strcmp(c,"wc")){ if(argc<2){ tputs(t,"usage: wc <file>\n"); return; } abs_path(t,argv[1],p); FsNode *f=fs_find(p); if(!f||f->dir){ tputs(t,"wc: cannot read\n"); return; }
+        int lines=0,words=0; bool in=false; for(size_t i=0;i<f->size;i++){ char ch=(char)f->data[i]; if(ch=='\n') lines++; if(ch==' '||ch=='\n'||ch=='\t') in=false; else if(!in){ in=true; words++; } }
+        tprintf(t,"%d lines  %d words  %lu bytes  %s\n",lines,words,(unsigned long)f->size,argv[1]); }
+    else if(!strcmp(c,"head")){ if(argc<2){ tputs(t,"usage: head <file>\n"); return; } abs_path(t,argv[1],p); const char *tx=fs_text(p); if(!tx){ tputs(t,"head: cannot read\n"); return; }
+        int ln=0; for(const char *s2=tx;*s2&&ln<10;s2++){ tputc(t,*s2); if(*s2=='\n') ln++; } tputc(t,'\n'); }
+    else if(!strcmp(c,"tree")){ abs_path(t,argc>1?argv[1]:".",p); FsNode *d=fs_find(p); if(!d){ tputs(t,"tree: no such directory\n"); return; } tprintf(t,"%s\n",p); tree_rec(t,d,1); }
+    else if(!strcmp(c,"run")){ if(argc<2){ tputs(t,"usage: run <file.las>\n"); return; } abs_path(t,argv[1],p); char id[140]; ksnprintf(id,sizeof id,"las:%s",p); app_launch(id); }
+    else if(!strcmp(c,"ver")||!strcmp(c,"version")) tprintf(t,"%s %s \"%s\"\n",LOSA_NAME,LOSA_VERSION,LOSA_CODENAME);
+    else if(!strcmp(c,"shot")){ char o[96]; tputs(t,gfx_save_screenshot(o,sizeof o)?"saved ":"screenshot failed"); if(strlen(o)) tputs(t,o); tputc(t,'\n'); }
+    else if(!strcmp(c,"toast")){ char m[100]; m[0]=0; for(int i=1;i<argc;i++){ size_t l=strlen(m); ksnprintf(m+l,sizeof m-l,"%s%s",i>1?" ":"",argv[i]); } wm_toast(m); }
+    else *handled=false;
+}
 static void run(Term *t,char *line){
     char *argv[16]; char copy[120]; strlcpy_(copy,line,sizeof copy);
     int argc=tokenize(copy,argv,16); if(!argc) return;
@@ -115,6 +146,10 @@ static void run(Term *t,char *line){
         else tprintf(t,"%s\n",out);
     }
     else if(!strcmp(c,"ls")) cmd_ls(t,argc>1?argv[1]:0);
+    else { bool h; cmd_more(t,argc,argv,&h); if(h) return; goto rest; }
+    return;
+    rest:
+    if(0){}
     else if(!strcmp(c,"pwd")) tprintf(t,"%s\n",t->cwd);
     else if(!strcmp(c,"cd")){
         abs_path(t,argc>1?argv[1]:"/home/losa",p); FsNode *d=fs_find(p);
@@ -154,10 +189,10 @@ static void t_draw(Window *w,int cx,int cy,int cw,int ch){
     Term *t=w->data; gfx_rect(cx,cy,cw,ch,RGB(16,18,24));
     char pr[160]; prompt_str(t,pr,sizeof pr);
     int rows=(ch-8)/CH, n=t->count+(t->col>0?1:0), start=n+1>rows?n+1-rows:0, y=cy+4;
-    for(int i=start;i<n;i++,y+=CH) gfx_text(cx+6,y,t->lines[i],RGB(200,230,200));
+    for(int i=start;i<n;i++,y+=CH) gfx_mono(cx+6,y,t->lines[i],RGB(200,230,200));
     char ln[300]; ksnprintf(ln,sizeof ln,"%s%s",pr,t->input);
-    gfx_text(cx+6,y,ln,RGB(120,220,140));
-    if((timer_ticks()/50)&1) gfx_rect(cx+6+gfx_text_w(ln),y+2,CW,CH-4,RGB(120,220,140));
+    gfx_mono(cx+6,y,ln,RGB(120,220,140));
+    if((timer_ticks()/50)&1) gfx_rect(cx+6+gfx_mono_w(ln),y+2,CW,CH-4,RGB(120,220,140));
 }
 static void t_key(Window *w,int k,int m){
     Term *t=w->data; (void)m;

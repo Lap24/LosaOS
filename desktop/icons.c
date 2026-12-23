@@ -43,6 +43,15 @@ void gfx_icon(const char *id,int x,int y,int s){
     } else if(IS("about")){
         gfx_rrect(x,y,s,s,r,RGB(70,130,210)); gfx_circle(x+s/2,y+s/2,P(15),w);
         gfx_circle(x+s/2,y+P(15),P(2)+1,RGB(70,130,210)); gfx_rect(x+s/2-P(2),y+P(21),P(4),P(13),RGB(70,130,210));
+    } else if(IS("taskmgr")){
+        gfx_rrect(x,y,s,s,r,RGB(60,70,96)); int bw=P(6)>2?P(6):3;
+        gfx_rect(x+P(10),y+P(26),bw,P(12),RGB(120,220,150)); gfx_rect(x+P(19),y+P(18),bw,P(20),RGB(120,220,150)); gfx_rect(x+P(28),y+P(22),bw,P(16),RGB(120,220,150)); gfx_rect(x+P(37),y+P(10),bw,P(28),RGB(250,200,90));
+    } else if(IS("clock")){
+        gfx_rrect(x,y,s,s,r,RGB(236,100,110)); gfx_circle(x+s/2,y+s/2,P(16),w); int t=P(3)>1?P(3):2;
+        gfx_line(x+s/2,y+s/2,x+s/2,y+P(14),t,RGB(40,44,60)); gfx_line(x+s/2,y+s/2,x+P(33),y+P(28),t,RGB(40,44,60));
+    } else if(IS("viewer")){
+        gfx_rrect(x,y,s,s,r,RGB(90,150,230)); gfx_rrect(x+P(8),y+P(10),P(32),P(28),P(3),w); gfx_rect(x+P(10),y+P(12),P(28),P(24),RGB(130,200,250));
+        gfx_circle(x+P(32),y+P(19),P(3)+1,RGB(255,230,120)); gfx_rect(x+P(10),y+P(30),P(28),P(6),RGB(80,170,110));
     } else if(IS("installer")){
         gfx_rrect(x,y,s,s,r,theme.accent); int t=P(5)>2?P(5):3;
         gfx_line(x+s/2,y+P(10),x+s/2,y+P(31),t,w); gfx_line(x+s/2-P(9),y+P(23),x+s/2,y+P(32),t,w); gfx_line(x+s/2+P(9),y+P(23),x+s/2,y+P(32),t,w);
@@ -50,7 +59,7 @@ void gfx_icon(const char *id,int x,int y,int s){
     } else if(!strncmp(id,"app:",4)){
         Color c=hash_color(id+4); gfx_rrect(x,y,s,s,r,c); gfx_rrect(x+1,y+1,s-2,P(18),r,gfx_blend(c,w,40));
         char ch[2]={ id[4]?id[4]:'A',0 }; if(ch[0]>='a'&&ch[0]<='z') ch[0]-=32;
-        if(s>=36) gfx_text_big(x+(s-16)/2,y+(s-32)/2,ch,w); else gfx_text(x+(s-CW)/2,y+(s-CH)/2,ch,w);
+        if(s>=36) gfx_text_big(x+(s-gfx_text_big_w(ch))/2,y+(s-36)/2,ch,w); else gfx_text_bold(x+(s-gfx_text_bold_w(ch))/2,y+(s-16)/2,ch,w);
     } else { gfx_rrect(x,y,s,s,r,RGB(110,120,140)); gfx_circle(x+s/2,y+s/2,P(10),w); }
     #undef P
     #undef IS

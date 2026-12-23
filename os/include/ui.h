@@ -23,8 +23,22 @@ void gfx_line(int x0, int y0, int x1, int y1, int thick, Color c);
 void gfx_gradient(int x, int y, int w, int h, Color top, Color bot);
 void gfx_shadow(int x, int y, int w, int h);
 void gfx_char(int x, int y, char ch, Color c);
-void gfx_text(int x, int y, const char *s, Color c);          /* 8x16 */
-void gfx_text_big(int x, int y, const char *s, Color c);      /* 16x32 */
+void gfx_pixel_a(int x, int y, Color c, int alpha);
+void gfx_text(int x, int y, const char *s, Color c);          /* proportional UI font (TrueType) */
+void gfx_text_bold(int x, int y, const char *s, Color c);
+void gfx_text_small(int x, int y, const char *s, Color c);
+void gfx_text_big(int x, int y, const char *s, Color c);      /* 30px bold */
+void gfx_text_head(int x, int y, const char *s, Color c);     /* 20px bold */
+void gfx_mono(int x, int y, const char *s, Color c);          /* fixed 8x16 bitmap font (terminal, editor) */
+int  gfx_mono_w(const char *s);
+int  gfx_text_bold_w(const char *s); int gfx_text_big_w(const char *s); int gfx_text_head_w(const char *s); int gfx_text_small_w(const char *s);
+enum { FONT_REG, FONT_SMALL, FONT_BOLD, FONT_BIG, FONT_HEAD, FONT_HUGE, FONT_COUNT };
+void gfx_text_huge(int x, int y, const char *s, Color c); int gfx_text_huge_w(const char *s);   /* 72px bold */
+bool gfx_save_screenshot(char *path_out, size_t n);
+void gfx_blit(int x, int y, int w, int h, const uint32_t *px);   /* fast opaque copy (clipped) */
+int isin(int deg); int icos(int deg);                           /* integer sine/cosine, result * 1000 */
+void ttf_init(void); bool ttf_ready(void);
+int ttf_text_w(int font,const char *s); int ttf_line_h(int font); void ttf_text(int font,int x,int y,const char *s,Color c);
 void gfx_text_center(int x, int y, int w, const char *s, Color c);
 int  gfx_text_w(const char *s);
 Color gfx_blend(Color a, Color b, int alpha256);
@@ -35,7 +49,7 @@ static inline bool in_rect(int px, int py, int x, int y, int w, int h){ return p
 
 /* theme + user settings */
 typedef struct { Color desk_top, desk_bot, accent, accent_dark, win_bg, win_text, panel, panel_text, button, button_hot, field, border, bar, muted, sel; } Theme;
-typedef struct { int preset, accent, dark, wallpaper, taskbar_top, clock24, show_icons; } Settings;
+typedef struct { int preset, accent, dark, wallpaper, taskbar_top, clock24, show_icons, widget; } Settings;
 extern Theme theme; extern Settings g_set;
 enum { THEME_COUNT = 4, ACCENT_COUNT = 8, WALL_COUNT = 5 };
 extern const char *theme_names[]; extern const char *accent_names[]; extern const char *wall_names[]; extern const Color accent_palette[];
@@ -71,6 +85,8 @@ void    wm_focus(Window *w);
 void    wm_dirty(void);
 Window *wm_focused(void);
 void    wm_msgbox(const char *title, const char *text);
+void    wm_toast(const char *text);                                         /* small notification */
+void    wm_prompt(const char *title, const char *label, const char *initial, void (*cb)(const char *text, void *ctx), void *ctx);
 
 /* desktop + apps */
 void desktop_run(bool install_mode) __attribute__((noreturn));
@@ -84,6 +100,9 @@ Window *app_snake(void);
 Window *app_about(void);
 Window *app_online(void);
 Window *app_settings(void);
+Window *app_taskmgr(void);
+Window *app_clock(void);
+Window *app_viewer(const char *path);
 Window *app_installer(void);
 Window *app_script(const char *path);            /* LosaScript (.las) apps */
 bool    las_meta(const char *path, char *name, size_t nsz);   /* reads "# name:" header */

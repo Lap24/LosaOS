@@ -66,6 +66,22 @@ int fs_remove(const char *p){
     if(!n->dir) nfiles--;
     kfree(n->data); kfree(n); return 0;
 }
+static bool name_taken(FsNode *dir,const char *name,FsNode *except){ for(FsNode *c=dir->child;c;c=c->next) if(c!=except&&!strcmp(c->name,name)) return true; return false; }
+int fs_rename(const char *path,const char *newname){
+    FsNode *n=fs_find(path); if(!n||n==&root||!newname[0]||strchr(newname,'/')||strlen(newname)>=sizeof n->name) return -1;
+    if(name_taken(n->parent,newname,n)) return -1; strlcpy_(n->name,newname,sizeof n->name); return 0;
+}
+int fs_move(const char *src,const char *dst){
+    FsNode *n=fs_find(src); if(!n||n==&root) return -1; FsNode *d=fs_find(dst); FsNode *np; char nm[48];
+    strlcpy_(nm,n->name,sizeof nm);
+    if(d&&d->dir) np=d;
+    else { char pp[128]; strlcpy_(pp,dst,sizeof pp); size_t l=strlen(pp); while(l>1&&pp[l-1]=='/') pp[--l]=0; size_t k=l; while(k>0&&pp[k-1]!='/') k--;
+        strlcpy_(nm,pp+k,sizeof nm); if(k>1) pp[k-1]=0; else pp[1]=0; np=fs_find(k?pp:"/"); if(!np||!np->dir||!nm[0]) return -1; }
+    for(FsNode *a=np;a;a=a->parent) if(a==n) return -1;              /* not into itself */
+    if(name_taken(np,nm,n)) return -1;
+    FsNode **pp2=&n->parent->child; while(*pp2!=n) pp2=&(*pp2)->next; *pp2=n->next; n->next=0;
+    FsNode **t=&np->child; while(*t) t=&(*t)->next; *t=n; n->parent=np; strlcpy_(n->name,nm,sizeof n->name); return 0;
+}
 void fs_normalize(const char *cwd, const char *path, char *out, size_t outsz){
     char tmp[256]; tmp[0]=0;
     if(path[0]!='/'){ strlcpy_(tmp,cwd,sizeof tmp); size_t l=strlen(tmp); if(l&&tmp[l-1]!='/') strlcpy_(tmp+l,"/",sizeof tmp-l); }

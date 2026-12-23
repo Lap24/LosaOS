@@ -45,8 +45,8 @@ static void s_draw(Window *w,int cx,int cy,int cw,int ch){
         toggle_btn(cx,cy,20,82,110,"Bottom",!g_set.taskbar_top); toggle_btn(cx,cy,140,82,110,"Top",g_set.taskbar_top);
         gfx_text(cx+20,cy+138,"Clock",theme.win_text);
         toggle_btn(cx,cy,20,162,110,"24-hour",g_set.clock24); toggle_btn(cx,cy,140,162,110,"12-hour",!g_set.clock24);
-        gfx_text(cx+20,cy+218,"Desktop",theme.win_text); ui_checkbox(cx+20,cy+244,g_set.show_icons,"Show icons on the desktop");
-        gfx_text(cx+20,cy+300,"Changes apply instantly and are saved to /etc/losa/settings.conf",theme.muted);
+        gfx_text(cx+20,cy+218,"Desktop",theme.win_text); ui_checkbox(cx+20,cy+244,g_set.show_icons,"Show icons on the desktop"); ui_checkbox(cx+20,cy+274,g_set.widget,"Show the big clock on the desktop");
+        gfx_text(cx+20,cy+330,"Changes apply instantly and are saved to /etc/losa/settings.conf",theme.muted);
     } else {
         ksnprintf(l,sizeof l,"Losa OS %s (%s) - kernel %s",sys_version(),LOSA_CODENAME,LOSA_VERSION); gfx_text(cx+20,cy+58,l,theme.win_text);
         gfx_text(cx+20,cy+82,repo_source_note(),theme.muted);
@@ -75,6 +75,7 @@ static void s_mouse(Window *w,int lx,int ly,int b,int ev){
         if(in_rect(lx,ly,20,82,110,32)){ g_set.taskbar_top=0; changed=true; } if(in_rect(lx,ly,140,82,110,32)){ g_set.taskbar_top=1; changed=true; }
         if(in_rect(lx,ly,20,162,110,32)){ g_set.clock24=1; changed=true; } if(in_rect(lx,ly,140,162,110,32)){ g_set.clock24=0; changed=true; }
         if(in_rect(lx,ly,20,244,300,20)){ g_set.show_icons=!g_set.show_icons; changed=true; }
+        if(in_rect(lx,ly,20,274,320,20)){ g_set.widget=!g_set.widget; changed=true; }
     } else {
         int ch=w->h-TITLE_H-2, cw=w->w-2;
         if(in_rect(lx,ly,20,ch-52,140,32)){ s->nup=sys_updates(s->up,8); strlcpy_(s->msg,"Checked.",sizeof s->msg); }
