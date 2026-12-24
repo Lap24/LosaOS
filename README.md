@@ -1,4 +1,4 @@
-# Losa OS 26.12.20 "Dawn"
+# Losa OS 26.12.23 "Dawn"
 
 A from-scratch x86_64 operating system: its own kernel, drivers, graphical desktop, apps, installer and
 app store. It boots from an ISO (BIOS) in VMware, VirtualBox, QEMU or on a CD.
@@ -46,7 +46,7 @@ The ISO is written by `tools\LosaIso.cs` - no xorriso, no WSL, no cross-compiler
 ## What is in it
 * **Kernel**: Limine boot, own GDT/IDT, PIC, 100 Hz timer, heap, in-memory file system loaded from the initrd, SSE for the font
   renderer only, panic screen, ACPI power-off / reboot.
-* **Desktop (26.12.20)**: antialiased Roboto text (TrueType), rounded windows with shadows, window **snapping** (drag to an edge),
+* **Desktop (26.12.)**: antialiased Roboto text (TrueType), rounded windows with shadows, window **snapping** (drag to an edge),
   **Alt+Tab**, translucent taskbar (bottom/top), searchable start menu, desktop icons + big clock widget, **right-click menu**,
   **quick panel with calendar** (click the clock), notifications, **lock screen**, **screenshots** (PrtSc -> /home/losa/Pictures).
 * **Settings**: 4 themes, 8 accents, 5 wallpapers, light/dark, taskbar position, 12/24 h clock, icons/widget on/off, OS updates.
